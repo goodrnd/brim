@@ -72,6 +72,25 @@ dagger call dist export --path apps/web/dist  # Build the web app and copy it ou
 dagger lock update                      # Refresh dagger.lock's pinned images (commit it)
 ```
 
+### PR review
+
+GitHub Actions runs `dagger call review` for a new, reopened or ready-for-review non-draft PR from this repo. An owner, member or collaborator can comment `/review` to refresh the same comment, including on a fork PR. The reviewer reads the base branch's [rubric](.github/pi-review/RUBRIC.md), the diff since the merge base, and the committed files at the PR head. It is opt-in locally, not part of `dagger check`.
+
+With write access, choose **Actions → pi review → Run workflow**, leave the default branch selected, and enter the PR number. From the CLI: `gh workflow run pi-review.yml -f pr_number=123`.
+
+To get the Markdown without posting to GitHub, run from a trusted checkout (the Dagger module itself executes with the key). Point the refs at a regular local clone with both commits:
+
+```sh
+# Set OPENCODE_API_KEY in the environment first.
+dagger call review --base '.#origin/main' --head '.#HEAD' --api-key env://OPENCODE_API_KEY contents
+```
+
+Use `--model` locally or the `PI_REVIEW_MODEL` repository variable in Actions to override `opencode-go/deepseek-v4.1-flash`.
+
+**Optional Jev triage:** Set the Actions secret `TYPESAFE_API_KEY` (locally, add `--typesafe-key env://TYPESAFE_API_KEY` to the Dagger call). Pi drafts short alternatives for each numbered finding. A separate container sends the review, alternatives, diff and cited source excerpts to TypeSafe's `jev-latest` for a second opinion. Enable it only for code you can share with TypeSafe.
+
+The same PR comment lists **Fix now**, **Defer**, **Dismiss** or **Human call** with a reason per finding, above the original review. No majority for a choice means a human call. No findings means no Jev request. If the key is missing, evidence is too large, or triage fails, the original review is posted as **Untriaged**. Triage never edits code or gates a merge.
+
 ### Printer simulator
 
 `npm run simulator` starts a simulated Bambu X2D with an AMS 2 Pro on this machine's real Bambu ports: MQTT over TLS (8883), implicit FTPS (990, its storage is a temp dir) and a P1-style camera (6000). It prints the bambu-printer-mcp settings that drive it. `BAMBU_MODEL=p1s` simulates a P1S instead.
