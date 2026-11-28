@@ -6,6 +6,7 @@ const empty = (v: unknown) =>
   v == null || (Array.isArray(v) && !v.length) || (typeof v === 'object' && !Object.keys(v).length);
 
 let server: ServerState | undefined;
+export const hasServerStorage = () => server !== undefined;
 /** Called once before render: from then on, keys the server stores are read from and saved to it. */
 export const setServer = (state: ServerState | undefined) => void (server = state);
 

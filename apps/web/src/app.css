@@ -349,6 +349,13 @@ textarea.mono {
   text-align: end;
 }
 
+/* Gridfinity steppers: the number holds its width as it changes. */
+.count {
+  min-inline-size: 2ch;
+  text-align: center;
+  font-variant-numeric: tabular-nums;
+}
+
 .gallery {
   display: grid;
   grid-template-columns: repeat(auto-fill, minmax(10rem, 1fr));

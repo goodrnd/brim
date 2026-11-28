@@ -1,7 +1,7 @@
 // Mesh booleans via manifold-3d (WASM). Output is always a closed mesh; runs in the browser and Node.
 import Module, {type Manifold} from 'manifold-3d';
 
-const wasm = await Module();
+export const wasm = await Module();
 wasm.setup();
 
 export type BoolOp = 'add' | 'subtract';

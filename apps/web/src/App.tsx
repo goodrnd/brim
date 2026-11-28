@@ -14,6 +14,7 @@ import {useEffect, useState} from 'react';
 import {
   AccountCircleIcon,
   AutoFixHighIcon,
+  Grid4x4Icon,
   BorderClearIcon,
   BorderOuterIcon,
   DarkModeIcon,
@@ -61,6 +62,7 @@ import {
   type Use,
 } from './lib/library.ts';
 import {ProjectPage} from './projects/Projects.tsx';
+import {GridfinityPage} from './gridfinity/Gridfinity.tsx';
 
 // Without a daemon (a static build) imported meshes are not saved, and thumbnails share the ~5 MB localStorage quota.
 const storable = (ps: Array<Part>) =>
@@ -341,6 +343,7 @@ export function App() {
                       [
                         ['home', 'Home', HomeIcon],
                         ['design', 'Designer', AutoFixHighIcon],
+                        ['gridfinity', 'Gridfinity', Grid4x4Icon],
                         ['library', 'Library', Inventory2Icon],
                         ['filament', 'Filament', ShelvesIcon],
                         [
@@ -405,6 +408,8 @@ export function App() {
               onCreate={(e) => create({history: [e]}, project ? [project.id] : [])}
               onUpload={(f) => upload(f, project?.id)}
             />
+          ) : page === 'gridfinity' ? (
+            <GridfinityPage printer={printer} theme={applied} onCreate={(e) => create({history: [e]})} />
           ) : page === 'project' ? (
             project ? (
               <ProjectPage

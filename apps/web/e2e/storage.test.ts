@@ -130,6 +130,22 @@ void test('parts, imported meshes, projects, notes and files survive a reload', 
   assert.equal(blobs.length, 1, 'only the bracket mesh is left');
 });
 
+void test('Gridfinity builds the latest size and warns only without server storage', async (t) => {
+  const {url, page} = await start(t);
+  await page.goto(`${url}#/gridfinity`);
+  await signIn(page);
+  await page.getByRole('heading', {name: 'Gridfinity'}).waitFor();
+  const warning = page.getByText(/Export it as an STL/);
+  assert.equal(await warning.count(), 0);
+  await page.route('**/api/state', (r) => r.fulfill({status: 404, contentType: 'text/plain'}));
+  await page.reload();
+  await warning.waitFor();
+  await page.getByRole('button', {name: 'More width'}).dblclick();
+  await page.getByText(/167\.5 × 41\.5 × 24\.8 mm/).waitFor();
+  await page.getByRole('button', {name: 'Create part'}).click();
+  await page.waitForURL(/#\/part\/.+\/refine/);
+});
+
 void test('a file becomes a part with "Make part"', async (t) => {
   const {url, page} = await start(t);
   await page.goto(url);

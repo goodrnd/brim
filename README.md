@@ -19,7 +19,7 @@ Without Node installed: `dagger call dev up --ports 5173:5173` serves the app wi
 
 ## Make something
 
-1. **Design:** describe a part, or import an existing STL, 3MF or OBJ file.
+1. **Design:** describe a part, pick a Gridfinity bin or baseplate by the unit, or import an existing STL, 3MF or OBJ file.
 2. **Refine:** ask for changes like “make it taller,” “thicker walls,” or “scale to 80%.” Preview the result in 3D and undo changes as needed.
 3. **Print files:** export an STL, or choose a printer and material, slice the model, inspect its layers, and download G-code.
 
