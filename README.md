@@ -4,6 +4,8 @@ Brim is a tool for making all kinds of things. Start with an idea, shape it, and
 
 The current prototype focuses on 3D-printable objects: describe a part, refine its shape, and export files for printing—all in your browser.
 
+Until further notice, the main target printer is the **Bambu Lab X2D**. Build, test and slice for it first.
+
 ## Getting started
 
 ```sh
@@ -40,7 +42,7 @@ An npm workspace:
 - `packages/store` (`@brim/store`): the daemon's storage. A SQLite database through [Kysely](https://kysely.dev) on Node's built-in `node:sqlite` holds parts, projects, notes, jobs and profiles; a local bucket holds file bytes and mesh triangles, named by sha256. Both live in `.brim/` at the repo root (`BRIM_DATA` overrides; delete it to start over). `api.ts` is the daemon's `/api/state`, `/api/blobs` and `/api/files`. The web app saves only the items it changed, so two tabs or devices editing different items keep both edits. Node only.
 - `apps/simulator` (`@brim/simulator`): a simulated Bambu printer, for developing without hardware (see below).
 
-The domain vocabulary is in [docs/domain.md](docs/domain.md). Run the commands below from the repo root.
+Brim's areas (Projects, Library, Design, Jobs, Printers, Inventory), what each has built and planned, and the vocabulary are in [docs/domain.md](docs/domain.md). Run the commands below from the repo root.
 
 Built with React, TypeScript, Vite, Three.js, and Elanor UI components. Model generation and slicing run locally in the browser.
 
@@ -90,6 +92,25 @@ dagger cloud checks rerun               # Re-run this commit's checks on Dagger 
 dagger call dist export --path apps/web/dist  # Build the web app and copy it out
 dagger lock update                      # Refresh dagger.lock's pinned images (commit it)
 ```
+
+### PR review
+
+GitHub Actions runs `dagger call review` for a new, reopened or ready-for-review non-draft PR from this repo. An owner, member or collaborator can comment `/review` to refresh the same comment, including on a fork PR. The reviewer reads the base branch's [rubric](.github/pi-review/RUBRIC.md), the diff since the merge base, and the committed files at the PR head. It is opt-in locally, not part of `dagger check`.
+
+With write access, choose **Actions → pi review → Run workflow**, leave the default branch selected, and enter the PR number. From the CLI: `gh workflow run pi-review.yml -f pr_number=123`.
+
+To get the Markdown without posting to GitHub, run from a trusted checkout (the Dagger module itself executes with the key). Point the refs at a regular local clone with both commits:
+
+```sh
+# Set OPENCODE_API_KEY in the environment first.
+dagger call review --base '.#origin/main' --head '.#HEAD' --api-key env://OPENCODE_API_KEY contents
+```
+
+Use `--model` locally or the `PI_REVIEW_MODEL` repository variable in Actions to override `opencode-go/deepseek-v4.1-flash`.
+
+**Optional Jev triage:** Set the Actions secret `TYPESAFE_API_KEY` (locally, add `--typesafe-key env://TYPESAFE_API_KEY` to the Dagger call). Pi drafts short alternatives for each numbered finding. A separate container sends the review, alternatives, diff and cited source excerpts to TypeSafe's `jev-latest` for a second opinion. Enable it only for code you can share with TypeSafe.
+
+The same PR comment has a **Recommended actions** section above a separate **Review** section. It holds a table with one row per finding: **Fix now**, **Human call**, **Defer** or **Dismiss**, Jev's probability and the reason. Below the table, collapsed blocks show every drafted option per finding and the decision rules. No majority for a choice means a human call. No findings means no Jev request. If the key is missing, evidence is too large, or triage fails, the original review is posted as **Untriaged**. Triage never edits code or gates a merge.
 
 ### Printer simulator
 
