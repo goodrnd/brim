@@ -22,6 +22,48 @@ type BrimDev {
   }
 
   """
+  Review a head commit against its merge base, using the rubric from the base branch.
+  Returns Markdown without posting it or needing a GitHub token.
+  """
+  pub review(
+    base: GitRef!,
+    head: GitRef!,
+    apiKey: Secret!,
+    typesafeKey: Secret,
+    subject: String! = "the proposed changes",
+    model: String! = "opencode-go/deepseek-v4.1-flash",
+  ): File! @cache(policy: FunctionCachePolicy.PER_SESSION) {
+    let source = head.tree(discardGitDir: true)
+    let ancestor = head.commonAncestor(base).tree(discardGitDir: true)
+    let node = container.from("node:25.8.1-bookworm-slim")
+    let changes = source.changes(from: ancestor)
+    let raw = node
+      .withExec(["npm", "install", "-g", "@earendil-works/pi-coding-agent@1.6.0"])
+      .withWorkdir("/review")
+      .withFile("review.sh", currentModule.source.file("review.sh"))
+      .withMountedDirectory("/src", source)
+      .withMountedFile("pr.diff", changes.asPatch)
+      .withFile("triage-prompt.md", currentModule.source.file("triage-prompt.md"))
+      .withMountedFile("rubric.md", base.tree(discardGitDir: true).file(".github/pi-review/RUBRIC.md"))
+      .withSecretVariable("OPENCODE_API_KEY", apiKey)
+      .withEnvVariable("REVIEW_RUN", currentTimestamp)
+      .withExec(["bash", "review.sh", model, subject] + (if (typesafeKey == null) { [] } else { ["@triage-prompt.md"] }), redirectStdout: "/review/pi.md")
+      .file("/review/pi.md")
+
+    # Pi cannot read the TypeSafe credential; the checker never receives Pi's credential.
+    let checker = node.withWorkdir("/review")
+      .withEnvVariable("REVIEW_RUN", currentTimestamp)
+      .withMountedDirectory("/src", changes.layer)
+      .withMountedFile("pr.diff", changes.asPatch)
+      .withMountedFile("pi.md", raw)
+      .withFile("triage.mjs", currentModule.source.file("triage.mjs"))
+    let configured = if (typesafeKey == null) { checker } else {
+      checker.withSecretVariable("TYPESAFE_API_KEY", typesafeKey!)
+    }
+    configured.withExec(["node", "triage.mjs"], redirectStdout: "/review/review.md").file("/review/review.md")
+  }
+
+  """
   Lint with oxlint (npm run lint).
   """
   pub lint: Void @check {
@@ -41,7 +83,11 @@ type BrimDev {
   Run every workspace's node --test suite (npm test).
   """
   pub test: Void @check {
-    runtime.withExec(["npm", "test"]).sync
+    runtime.withExec(["npm", "test"])
+      .withMountedDirectory("/review-tests", currentModule.source)
+      .withExec(["bash", "/review-tests/review.test.sh"])
+      .withExec(["node", "--test", "/review-tests/triage.test.mjs"])
+      .sync
     null
   }
 
