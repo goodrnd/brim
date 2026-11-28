@@ -89,7 +89,7 @@ Use `--model` locally or the `PI_REVIEW_MODEL` repository variable in Actions to
 
 **Optional Jev triage:** Set the Actions secret `TYPESAFE_API_KEY` (locally, add `--typesafe-key env://TYPESAFE_API_KEY` to the Dagger call). Pi drafts short alternatives for each numbered finding. A separate container sends the review, alternatives, diff and cited source excerpts to TypeSafe's `jev-latest` for a second opinion. Enable it only for code you can share with TypeSafe.
 
-The same PR comment lists **Fix now**, **Defer**, **Dismiss** or **Human call** with a reason per finding, above the original review. No majority for a choice means a human call. No findings means no Jev request. If the key is missing, evidence is too large, or triage fails, the original review is posted as **Untriaged**. Triage never edits code or gates a merge.
+The same PR comment has a **Recommended actions** section above a separate **Review** section. It holds a table with one row per finding: **Fix now**, **Human call**, **Defer** or **Dismiss**, Jev's probability and the reason. Below the table, collapsed blocks show every drafted option per finding and the decision rules. No majority for a choice means a human call. No findings means no Jev request. If the key is missing, evidence is too large, or triage fails, the original review is posted as **Untriaged**. Triage never edits code or gates a merge.
 
 ### Printer simulator
 

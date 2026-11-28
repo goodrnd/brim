@@ -75,7 +75,7 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           {
-            echo '## pi review'
+            echo '# pi review'
             echo
             cat "$RUNNER_TEMP/review.md"
             echo

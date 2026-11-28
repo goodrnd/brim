@@ -51,15 +51,20 @@ test('one grounded Jev request; render every ID with its selected reason above t
       return Response.json({answers});
     },
   });
+  const [actions, rest] = result.split('\n---\n\n## Review\n\n');
+  assert.ok(actions.startsWith('## Recommended actions'));
+  assert.equal(rest, review);
   for (const line of [
-    'Fix now · F1:** Fix F1 locally.',
-    'Defer · F2:** Wait until',
-    'Dismiss · F3:** The existing guard',
-    'Human call · F4:** Must draft',
+    '| F1 | **Fix now** | 90% | Fix F1 locally. |',
+    '| F4 | **Human call** | leaned Dismiss 45% | Must draft edits survive a reload? |',
+    '| F2 | **Defer** | 90% | Wait until the format is public. |',
+    '| F3 | **Dismiss** | 90% | The existing guard covers this case. |',
   ]) {
-    assert.ok(result.includes(line));
+    assert.ok(actions.includes(line), line);
   }
-  assert.ok(result.endsWith(review));
+  // Rows follow labels order: Fix now, Human call, Defer, Dismiss.
+  assert.ok(actions.indexOf('| F4 |') < actions.indexOf('| F2 |'));
+  assert.equal(actions.match(/<details>/g).length, ids.length + 1);
   assert.ok(!result.includes('jev-options'));
 });
 
@@ -71,7 +76,7 @@ test('no findings, no key, incomplete options or escaping symlink: no API call',
       calls++;
     },
   };
-  assert.equal(await triage('Looks good.\n', config), 'Looks good.\n');
+  assert.equal(await triage('Looks good.\n', config), '## Review\n\nLooks good.\n');
   symlinkSync(patch, join(root, 'link.js'));
   const linkPatch = join(dir, 'link.diff');
   writeFileSync(linkPatch, diff.replaceAll('save.js', 'link.js'));
@@ -82,7 +87,7 @@ test('no findings, no key, incomplete options or escaping symlink: no API call',
     [raw.replaceAll('save.js', 'link.js'), {...config, patch: linkPatch}],
   ]) {
     const output = await triage(input, cfg);
-    assert.match(output, /^\*\*Untriaged:/);
+    assert.match(output, /^## Recommended actions\n\n> \*\*Untriaged:/);
     assert.ok(!output.includes('jev-options'));
   }
   assert.equal(calls, 0);
@@ -97,8 +102,20 @@ test('provider or schema failure preserves the full review, without private opti
     () => Response.json({answers: {}}),
   ]) {
     const result = await triage(raw, {...setup, request});
-    assert.match(result, /^\*\*Untriaged:/);
+    assert.match(result, /^## Recommended actions\n\n> \*\*Untriaged:/);
     assert.ok(result.endsWith(review));
     assert.doesNotMatch(result, /jev-options|private details/);
   }
+});
+
+test('model text cannot split table columns or close the accordions', async () => {
+  const hostile = globalThis.structuredClone(options);
+  hostile.F1.fix = 'Use a | b </details> & more.';
+  const answers = Object.fromEntries(ids.map((id) => [id, {type: 'choice', choice: 'fix', probabilities: {fix: 0.9}}]));
+  const result = await triage(review + '\n<!-- jev-options -->\n' + JSON.stringify(hostile), {
+    ...setup,
+    request: async () => Response.json({answers}),
+  });
+  assert.ok(result.includes(String.raw`Use a \| b &lt;/details> &amp; more.`));
+  assert.doesNotMatch(result, /<\/details> &/);
 });

@@ -13,6 +13,11 @@ const policy = {
     'Human call: missing evidence, disputed requirements, compatibility or product trade-offs, or no supported recommendation.',
 };
 const labels = {fix: 'Fix now', human: 'Human call', defer: 'Defer', dismiss: 'Dismiss'};
+// Model text goes into table cells: keep it from closing tags or splitting columns.
+const cell = (text) => text.replaceAll('&', '&amp;').replaceAll('<', '&lt;').replaceAll('|', String.raw`\|`);
+const percent = (p) => (Number.isFinite(p) ? `${Math.round(p * 100)}%` : '–');
+const closed = (summary, body) => `<details>\n<summary>${summary}</summary>\n\n${body}\n\n</details>`;
+const sections = (actions, review) => `## Recommended actions\n\n${actions}\n\n---\n\n## Review\n\n${review}`;
 
 // The review and its file references are untrusted. Never follow a path outside the PR snapshot.
 function excerpt(root, file, line) {
@@ -35,9 +40,9 @@ export async function triage(raw, {key, root, patch, request = globalThis.fetch}
     throw new Error('pi returned no public review');
   }
   if (!marker && !/^### Findings\s*$|\bF\d+\b/m.test(review)) {
-    return review;
+    return `## Review\n\n${review}`;
   }
-  const untriaged = (reason) => `**Untriaged:** ${reason}\n\n${review}`;
+  const untriaged = (reason) => sections(`> **Untriaged:** ${reason}`, review);
   if (!key) {
     return untriaged('TypeSafe is not configured.');
   }
@@ -101,7 +106,7 @@ export async function triage(raw, {key, root, patch, request = globalThis.fetch}
       return untriaged(`TypeSafe returned HTTP ${response.status}.`);
     }
     const {answers} = await response.json();
-    const lines = Object.groupBy(ids, (id) => {
+    const picks = ids.map((id) => {
       const {type, choice, probabilities} = answers[id];
       if (type !== 'choice' || !Object.hasOwn(policy, choice)) {
         throw new Error('invalid choice');
@@ -110,12 +115,35 @@ export async function triage(raw, {key, root, patch, request = globalThis.fetch}
       if (!Number.isFinite(probability) || probability < 0 || probability > 1) {
         throw new Error('invalid probability');
       }
-      return probability > 0.5 && options[id][choice] ? choice : 'human';
+      const action = probability > 0.5 && options[id][choice] ? choice : 'human';
+      return {id, choice, probability, probabilities, action};
     });
-    const summary = Object.entries(labels).flatMap(([choice, label]) =>
-      (lines[choice] ?? []).map((id) => `- **${label} · ${id}:** ${options[id][choice]}`),
+    const order = Object.keys(labels);
+    picks.sort((a, b) => order.indexOf(a.action) - order.indexOf(b.action));
+    const table = [
+      '| # | Action | Jev | Recommendation |',
+      '| --- | --- | --- | --- |',
+      ...picks.map(({id, choice, probability, action}) => {
+        const jev = action === choice ? percent(probability) : `leaned ${labels[choice]} ${percent(probability)}`;
+        return `| ${id} | **${labels[action]}** | ${jev} | ${cell(options[id][action])} |`;
+      }),
+    ].join('\n');
+    const alternatives = picks.map(({id, action, probabilities}) =>
+      closed(
+        `<b>${id}</b> · ${labels[action]} · every option`,
+        [
+          '| Option | Jev | Draft |',
+          '| --- | --- | --- |',
+          ...order.map(
+            (c) =>
+              `| ${labels[c]} | ${percent(probabilities[c])} | ${options[id][c] ? cell(options[id][c]) : '_none_'} |`,
+          ),
+        ].join('\n'),
+      ),
     );
-    const comment = `### Recommended actions (Jev · advisory)\n\n${summary.join('\n')}\n\n${review}`;
+    const rules = closed('How Jev decides', order.map((c) => `- ${policy[c]}`).join('\n'));
+    const advisory = '<sub>Jev · advisory second opinion on each finding. It never edits code or gates a merge.</sub>';
+    const comment = sections([advisory, table, ...alternatives, rules].join('\n\n'), review);
     return comment.length <= 65_000 ? comment : untriaged('Recommendations would exceed the PR comment limit.');
   } catch (error) {
     // Never publish a partial triage, raw provider error, or private appendix; stderr only reaches the job log.
