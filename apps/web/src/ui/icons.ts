@@ -33,4 +33,5 @@ export {ExpandMoreIcon} from '@earendil-works/elanor-icons-react/expand-more';
 export {DescriptionIcon} from '@earendil-works/elanor-icons-react/description';
 export {ShelvesIcon} from '@earendil-works/elanor-icons-react/shelves';
 export {RefreshIcon} from '@earendil-works/elanor-icons-react/refresh';
+export {Grid4x4Icon} from '@earendil-works/elanor-icons-react/grid-4x4';
 export {RemoveIcon} from '@earendil-works/elanor-icons-react/remove';

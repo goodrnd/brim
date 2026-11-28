@@ -60,7 +60,7 @@ Built: Part, File. Planned: Component.
 Makes and changes Parts.
 
 - **Entry**: `{prompt, changes, model}`, one version of a Part and a full snapshot. The last Entry is the current version; undo removes it, restore appends a copy of an earlier one.
-- **Model**: the geometry type in `@brim/core/model.ts`: `param` (a `Spec`, rebuilt on demand) or `mesh` (triangles; imports and anything after a boolean op). Not a user-facing term; the UI says "part".
+- **Model**: the geometry type in `@brim/core/model.ts`: `param` (a `Spec`, rebuilt on demand) or `mesh` (triangles; imports, Gridfinity parts and anything after a boolean op). Not a user-facing term; the UI says "part".
 - A prompt goes to the LLM, which returns a typed `Spec` for a new Part or an `Op[]` for a change. Without a key, the rule-based parser does the same.
 
 Built: describe a Part, import STL, 3MF or OBJ, refine in words with a 3D preview, every version kept. Planned: Entry gets `id`, `at` and `source` (`web` | `mcp`).
