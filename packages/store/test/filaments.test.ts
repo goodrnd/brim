@@ -68,7 +68,10 @@ void test('bambu: skips multi-packs, bundles and pages that are not products', (
   );
   assert.equal(black.swatch, null, 'no chip on the page');
   assert.deepEqual(parseProduct('<html>Access denied</html>'), []);
-  assert.deepEqual(parseProduct('<script type="application/ld+json">{not json</script>'), []);
+});
+
+void test('bambu: malformed product JSON fails the crawl', () => {
+  assert.throws(() => parseProduct('<script type="application/ld+json">{not json</script>'), SyntaxError);
 });
 
 void test('bambu: walks the collection pages, then each product once', async () => {

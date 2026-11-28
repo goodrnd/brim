@@ -26,13 +26,7 @@ const sized = (url: unknown, width: number) =>
 /** The Filaments on one product page. Empty for a page that sells no single colour (packs, accessories). */
 export function parseProduct(html: string): Array<CatalogFilament> {
   const group = [...html.matchAll(/<script[^>]*type="application\/ld\+json"[^>]*>([\s\S]*?)<\/script>/g)]
-    .map((m) => {
-      try {
-        return JSON.parse(m[1]) as {'@type'?: unknown; name?: unknown; hasVariant?: unknown};
-      } catch {
-        return null;
-      }
-    })
+    .map((m) => JSON.parse(m[1]) as {'@type'?: unknown; name?: unknown; hasVariant?: unknown})
     .find((j) => j?.['@type'] === 'ProductGroup');
   if (!group || typeof group.name !== 'string' || !Array.isArray(group.hasVariant)) {
     return [];
