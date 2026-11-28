@@ -98,7 +98,7 @@ The machines and their profiles.
 - **Printer**, **Material**: slicing profiles. Stock presets live in `@brim/core/slicer.ts`; users edit them and add their own.
 - A Printer is a profile; with a `serial` it is also one physical printer. Identical printers are separate Printers (duplicate, then set each serial), so each can be addressed on its own. Serials are unique; "Reset to presets" keeps Printers that have one.
 - A Bambu Printer names its `bambuModel` (the `bambu_model` that [bambu-printer-mcp](https://dmontgomery40.github.io/bambu-printer-mcp/reference/printer-tools) takes). Brim finds the host and serial by discovery (SSDP).
-- **Access code**: comes from a person, is held only in the Brim server's memory and the MCP's env, and is never stored or sent to the browser. After a server restart, the person enters it again.
+- **Access code**: comes from a person, is held only in the daemon's memory and the MCP's env, and is never stored or sent to the browser. After a daemon restart, the person enters it again.
 - Loaded spools are read live from the printer and never stored.
 
 Built: profiles, discovery, connecting, live status and loaded spools. Planned: recent Jobs on a Printer's page, as a filtered view of Jobs.
@@ -129,7 +129,11 @@ Planned: all of it.
 
 ## Storage
 
-The dev server keeps everything in SQLite (Kysely on `node:sqlite`) and file bytes in a local bucket named by sha256, both in `.brim/`. A mesh Entry stores its triangles in the bucket and names them by `sha256`. A static build without the server uses localStorage and drops mesh Entries.
+The **daemon** (`apps/daemon`) runs on the printers' network, holds their connections and serves the web app. `npm run dev` mounts the same API on the Vite dev server.
+
+The daemon keeps everything in SQLite (Kysely on `node:sqlite`) and file bytes in a local bucket named by sha256, both in `.brim/`. A mesh Entry stores its triangles in the bucket and names them by `sha256`.
+
+Clients save only the items they changed, so edits to different items are preserved. The last save wins on the same item, and other clients see the edits when they reload. A static build without the daemon uses localStorage and drops mesh Entries.
 
 ## Open questions
 

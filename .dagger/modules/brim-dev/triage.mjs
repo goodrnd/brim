@@ -14,7 +14,11 @@ const policy = {
 };
 const labels = {fix: 'Fix now', human: 'Human call', defer: 'Defer', dismiss: 'Dismiss'};
 // Model text goes into table cells: keep it from closing tags or splitting columns.
-const cell = (text) => text.replaceAll('&', '&amp;').replaceAll('<', '&lt;').replaceAll('|', String.raw`\|`);
+const cell = (text) =>
+  text
+    .replaceAll('&', '&amp;')
+    .replaceAll('<', '&lt;')
+    .replaceAll('|', String.raw`\|`);
 const percent = (p) => (Number.isFinite(p) ? `${Math.round(p * 100)}%` : '–');
 const closed = (summary, body) => `<details>\n<summary>${summary}</summary>\n\n${body}\n\n</details>`;
 const sections = (actions, review) => `## Recommended actions\n\n${actions}\n\n---\n\n## Review\n\n${review}`;
