@@ -2,7 +2,8 @@
  * Brim's HTTP API, as one Node middleware for everything under /api (calls `next` for any other path):
  *
  *   /api/printers/…                       @brim/printer/api.ts
- *   /api/state, /api/blobs, /api/files    @brim/store/api.ts
+ *   /api/state, /api/blobs, /api/files,   @brim/store/api.ts
+ *   /api/filaments
  *   POST /api/intent {prompt, current, size} → Intent
  *   POST /api/feedback {prompt, spec} → text review of the plan
  *
@@ -134,6 +135,7 @@ export async function createApi() {
       store(req, res, () => refuse(404, 'not found'));
     },
     async close() {
+      store.close();
       await printers.close();
       await db.destroy();
     },

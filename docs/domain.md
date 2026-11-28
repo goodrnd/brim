@@ -27,6 +27,7 @@ Project ─┬─ Use → Part · File · Component   reference, with a quantity
 Part ── Entry                one version: prompt, changes, model
 Job                          a Part at one Entry, sent to a Printer with a Material
 Printer · Material           profiles
+Filament                     one colour of a shop's filament, with a count of spools on hand (Inventory)
 Spool                        filament bought (Inventory)
 ```
 
@@ -109,9 +110,12 @@ What you have on hand. The Library defines a thing; Inventory counts it.
 
 - **Spool**: filament you bought: material, color, price per kg, grams left. A Job's cost is its grams times the price of the Spool it used.
 - **On hand**: the count of a Component (`onHand`). Spares such as nozzles and belts are Components that no Project uses.
+- **Filament**: one colour of one product line in a shop's catalog (Bambu Lab EU for now), at `#/filament`: product, colour, the maker's colour code, and Offers. Physical. `onHand` is the spools you have, and the one field a person sets; a sync from the shop replaces the rest. It is not a Material: a Material is a slicing profile, a Filament is something you buy.
+- **Offer**: one way to buy a Filament: a packaging and size at a price, in or out of stock. Buying happens on the shop's own page.
+- The filament catalog is read from the shop only after a person loads it; after that it refreshes daily. A sync never changes `onHand`, and a Filament the shop drops stays while there are spools of it on hand.
 - **Printed stock**: Parts kept printed ("3 brackets in the drawer"), counted from `ok` Jobs.
 
-Planned: all of it.
+Built: Filament and Offer (needs the daemon; a Job does not name a Filament yet). Planned: Spool, On hand, Printed stock.
 
 ## Rules
 
@@ -140,6 +144,7 @@ Clients save only the items they changed, so edits to different items are preser
 - Spools: how a bought Spool is matched to the spool the printer reports, and how grams left stay right when a print fails partway.
 - MCP edits: change the Part in place (labelled by `source`) or work on a copy?
 - Outcome beyond ok/failed: photos, measurements, camera frames from `counterpart_print_record`.
+- Spools loaded in a printer: whether they tie to a Filament's `onHand`.
 - A Use pinned to one Entry, so a Project can hold an older version of a Part.
 - Project parameters and relations between Parts (the lid fits the box).
 - Inventory beyond counts: storage locations, suppliers, reorder levels.
