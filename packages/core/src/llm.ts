@@ -1,4 +1,4 @@
-// Node-only: resolves the configured LLM and answers intent requests. Imported by vite.config.ts, never by the browser.
+// Node-only: resolves the configured LLM and answers intent requests. Imported by the daemon's api.ts, never by the browser.
 import type {Models} from '@earendil-works/pi-ai';
 import {builtinModels} from '@earendil-works/pi-ai/providers/all';
 import {buildContext, type Current, feedbackContext, type Intent, readFeedback, readIntent} from './intent.ts';

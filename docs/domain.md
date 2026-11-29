@@ -47,7 +47,7 @@ Built: Project, Note (plain text), Use of Parts. Planned: Uses of Files and Comp
 
 ## Library
 
-Everything made or bought, whether or not a Project uses it. It lists definitions, not physical copies. The Library page shows Parts and Projects as tabs; Projects sit there for navigation but are not Library items.
+Everything made or bought, whether or not a Project uses it. It lists definitions, not physical copies. The Library page shows Parts, Files and Projects as tabs; Projects sit there for navigation but are not Library items.
 
 - **Part**: the one printable, editable object. Digital. Its `history` is a list of Entries.
 - **File**: reference material kept as uploaded (photos, PDFs, datasheets, someone else's STL or 3MF). Digital. "Make part from file" creates a Part from a mesh File (STL, 3MF, OBJ) and keeps the File as the original.
@@ -63,7 +63,7 @@ Makes and changes Parts.
 - **Model**: the geometry type in `@brim/core/model.ts`: `param` (a `Spec`, rebuilt on demand) or `mesh` (triangles; imports, Gridfinity parts and anything after a boolean op). Not a user-facing term; the UI says "part".
 - A prompt goes to the LLM, which returns a typed `Spec` for a new Part or an `Op[]` for a change. Without a key, the rule-based parser does the same.
 
-Built: describe a Part, import STL, 3MF or OBJ, refine in words with a 3D preview, every version kept. Planned: Entry gets `id`, `at` and `source` (`web` | `mcp`).
+Built: describe a Part, pick a Gridfinity bin or baseplate by the unit (`#/gridfinity`), import STL, 3MF or OBJ, refine in words with a 3D preview, every version kept. Planned: Entry gets `id`, `at` and `source` (`web` | `mcp`).
 
 ## Jobs
 
