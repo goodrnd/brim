@@ -25,7 +25,7 @@ npm test
 ```
 
 - `npm run build` is the only type-check: `tsc` in `apps/daemon` (which also covers `packages/store` and `packages/printer`), then in `apps/web`. Run it after changing types.
-- `npm test` leaves out `test:e2e` and `test:sim`. The printer tests bind the real Bambu ports and `test:sim` needs Bambu Studio, so run them only when the change touches discovery, connecting or printing, and say so if you could not. Run `node --test e2e/storage.test.ts` in `apps/web` after touching storage or what a page saves.
+- `npm test` leaves out `test:e2e` and `test:sim`. The printer tests bind the real Bambu ports and `test:sim` needs Bambu Studio, so run them only when the change touches discovery, connecting or printing, and say so if you could not. When the ports are taken or Bambu Studio is missing, `dagger check --check end-to-end` and `dagger check --check sim` run them in containers. Run `node --test e2e/storage.test.ts` in `apps/web` after touching storage or what a page saves.
 - Storage schema changes are a new entry in `packages/store/src/db.ts` `migrations`; never edit a shipped one.
 - After changing LLM prompts or the `Spec`/`Op` types, the recorded replies in `packages/core/test` may be stale. `npm run record -w packages/core` refreshes them and needs an API key, so ask first.
 

@@ -1,7 +1,8 @@
 /**
  * Storage end to end: the dev server with the daemon's API, its SQLite db and file bucket in a temp dir, driven by Chromium.
- * Checks what a person sees survive a reload, including imported meshes.
- * Needs Playwright's Chromium (`npx playwright install chromium`).
+ * Checks what a person sees survive a reload, including imported meshes, and the pages that save through it:
+ * Gridfinity and the filament catalog.
+ * Needs Playwright's Chromium (`npx playwright install chromium-headless-shell`).
  */
 import assert from 'node:assert/strict';
 import {mkdtemp, readFile, readdir, rm} from 'node:fs/promises';

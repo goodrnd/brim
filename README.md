@@ -37,7 +37,7 @@ An npm workspace:
 
 - `apps/web`: the React app.
 - `apps/daemon` (`@brim/daemon`): the Brim daemon, the process that keeps the storage and talks to printers. `api.ts` is everything under `/api`; `main.ts` serves it with the built web app. `npm run dev` mounts the same API on the Vite dev server. Node only.
-- `packages/core` (`@brim/core`): geometry, ops, intent and slicer. Pure TypeScript, runs in the browser and Node.
+- `packages/core` (`@brim/core`): geometry (Gridfinity bins and baseplates too), ops, intent and slicer. Pure TypeScript, runs in the browser and Node.
 - `packages/printer` (`@brim/printer`): Brim's connection to Bambu printers. It runs [bambu-printer-mcp](https://github.com/DMontgomery40/bambu-printer-mcp) as a child process and calls its tools: discover, slice, print, progress, filaments, pause, resume, cancel. `api.ts` is the daemon's `/api/printers` (discover, connect, live status). Node only.
 - `packages/store` (`@brim/store`): the daemon's storage. A SQLite database through [Kysely](https://kysely.dev) on Node's built-in `node:sqlite` holds parts, projects, notes, jobs, profiles and filaments; a local bucket holds file bytes and mesh triangles, named by sha256. Both live in `.brim/` at the repo root (`BRIM_DATA` overrides; delete it to start over). `api.ts` is the daemon's `/api/state`, `/api/blobs`, `/api/files` and `/api/filaments`; the last reads the Bambu Lab EU shop's pages (`bambu.ts`) for the filament catalog, only once a person loads it. The web app saves only the items it changed, so two tabs or devices editing different items keep both edits. Node only.
 - `apps/simulator` (`@brim/simulator`): a simulated Bambu printer, for developing without hardware (see below).
@@ -82,7 +82,7 @@ tailscale serve --bg 2746
 
 ### Checks
 
-Pull requests run [Dagger](https://dagger.io) checks on Dagger Cloud: lint, format, test, end-to-end and build, the npm scripts above in a pinned Node container (`.dagger/modules/brim-dev`). To run them locally you need the Dagger CLI v1.0.0-beta.28 (the version the module is tested with) and a container runtime such as Docker or OrbStack.
+Pull requests run [Dagger](https://dagger.io) checks on Dagger Cloud: lint, format, test, end-to-end, sim and build, the npm scripts above in a pinned Node container (`.dagger/modules/brim-dev`). To run them locally you need the Dagger CLI v1.0.0-beta.28 (the version the module is tested with) and a container runtime such as Docker or OrbStack.
 
 ```sh
 dagger check                            # Run every check Dagger Cloud runs
@@ -118,13 +118,15 @@ The same PR comment has a **Recommended actions** section above a separate **Rev
 
 The X2D reports two nozzles, one external spool per nozzle, a four-slot AMS 2 Pro with drying, and its cancel state. A job heats up, then runs `PREPARE` → `RUNNING` → `FINISH`, with pause, resume and stop. Jobs take `SIM_JOB_SECONDS` (default 120). It does not run the G-code, simulate AMS loading or errors, or serve the RTSP camera that X1, P2S, H2 and X2D printers use.
 
-bambu-printer-mcp sends X2D prints and controls through Bambu's closed networking plug-in. For the simulator, `BAMBU_NATIVE_HELPER` points it at `apps/simulator/bin/native-helper`, a stand-in that hands the job to the simulator. That tests Brim and the MCP's own checks, not Bambu's transport.
+bambu-printer-mcp sends X2D prints and controls through Bambu's closed networking plug-in. For the simulator, `BAMBU_NATIVE_HELPER` points it at `apps/simulator/bin/native-helper`, a stand-in that hands the job to the simulator. On Linux the MCP also requires Bambu's plug-in and certificates to exist, so it is pointed at the empty files in `apps/simulator/bin/plugin`; they are deliberate stand-ins, not truncated downloads, and a real plug-in does not belong there. That tests Brim and the MCP's own checks, not Bambu's transport.
 
 The simulator also announces itself on the LAN the way a real printer does (SSDP on UDP 2021, from this machine's LAN address; `SIM_SSDP=0` turns that off). So in `npm run dev`, Settings → **Find printers** lists it; connect with access code `12345678` to see its live status and AMS spools. Real Bambu printers show up the same way; their access code is on the printer's screen. Brim keeps the code in the daemon's memory only, so after a restart you connect again. Bambu Studio holds UDP 2021 while it runs, so close it to discover.
 
-`npm run test:e2e` runs that path end to end without a browser: it starts the simulator and the dev server, discovers the printer, connects (a wrong code is refused) and reads its status. It needs the ports above plus UDP 2021 free and a private LAN address; `npm test` leaves it out. The same command also runs the storage tests, which drive the web app in Chromium against a dev server with a temporary `BRIM_DATA`: parts (imported meshes too), projects, notes and files survive a reload. Install the browser once with `npx playwright install chromium-headless-shell`.
+`npm run test:e2e` runs that path end to end without a browser: it starts the simulator and the dev server, discovers the printer, connects (a wrong code is refused) and reads its status. It needs the ports above plus UDP 2021 free and a private LAN address; `npm test` leaves it out. The same command also runs the storage tests, which drive the web app in Chromium against a dev server with a temporary `BRIM_DATA`: parts (imported meshes too), projects, notes and files survive a reload, a Gridfinity bin becomes a part, and the filament catalog loads from saved shop pages and keeps the spools on hand. Install the browser once with `npx playwright install chromium-headless-shell`.
 
 `npm run test:sim` slices a cube with Bambu Studio and prints it on the simulated X2D through bambu-printer-mcp. It needs Bambu Studio and the ports above free, so stop `npm run simulator` first; `npm test` leaves it out.
+
+`dagger check` runs all of it in containers with every dependency: lint, format, `npm test`, the build, `test:e2e` with Chromium, and `test:sim` (the `sim` check) with Bambu Studio's Linux CLI on linux/amd64, emulated on Apple silicon. `dagger check --check sim` runs one.
 
 ## Prototype limits
 
