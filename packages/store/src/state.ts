@@ -33,6 +33,7 @@ const tables = {
       'at',
       'outcome',
       'note',
+      'dispatch',
     ],
   },
 } as const;
@@ -77,7 +78,7 @@ export async function readState(db: Db) {
     projects,
     notes,
     uses,
-    jobs: jobs.map(compact),
+    jobs: jobs.map((j) => compact({...j, dispatch: j.dispatch && JSON.parse(j.dispatch)})),
     printers: profiles.some((p) => p.kind === 'printer') ? profilesOf('printer') : undefined,
     materials: profiles.some((p) => p.kind === 'material') ? profilesOf('material') : undefined,
     slice: ((v) => v && JSON.parse(v))(setting('slice')),
@@ -183,7 +184,8 @@ async function apply(trx: Transaction<Database>, name: Collection, patch: Json) 
   }
   for (const row of put) {
     named(row);
-    const values = pick<never>(row, columns);
+    // A Job's dispatch is kept whole as JSON.
+    const values = pick<never>(row.dispatch ? {...row, dispatch: JSON.stringify(row.dispatch)} : row, columns);
     await trx
       .insertInto(name)
       .values(values)

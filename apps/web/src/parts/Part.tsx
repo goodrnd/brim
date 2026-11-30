@@ -16,7 +16,7 @@ import {
 } from '@earendil-works/elanor-react';
 import {useMemo, useState, type ReactNode} from 'react';
 import {buildPositions, describe, fits, size, toStl, volume, type Model} from '@brim/core/model.ts';
-import type {Material, Printer, SliceResult, SliceSettings} from '@brim/core/slicer.ts';
+import type {Material, Printer, SliceSettings} from '@brim/core/slicer.ts';
 import {
   ArrowBackIcon,
   ChevronLeftIcon,
@@ -72,7 +72,7 @@ export function PartPage(props: {
   materials: Record<string, Material>;
   settings: SliceSettings;
   setSettings: (s: SliceSettings) => void;
-  onQueue: (r: SliceResult) => void;
+  onQueue: Parameters<typeof PrintPanel>[0]['onQueue'];
   theme: string;
 }) {
   const {part, project, projects, partProjects, section, setPart, onPrompt, onDuplicate, onDelete} = props;

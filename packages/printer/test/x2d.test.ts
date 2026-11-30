@@ -1,9 +1,12 @@
 import assert from 'node:assert/strict';
-import {existsSync, mkdtempSync, writeFileSync} from 'node:fs';
+import {existsSync, mkdtempSync, readFileSync, writeFileSync} from 'node:fs';
 import {tmpdir} from 'node:os';
 import {join} from 'node:path';
 import test from 'node:test';
 import {defaults, mcpEnv, start} from '@brim/simulator/server.ts';
+import {createServer} from 'node:http';
+import type {AddressInfo} from 'node:net';
+import {printersApi} from '../src/api.ts';
 import {connect, type Progress} from '../src/bambu.ts';
 
 // The Dagger `sim` check sets BAMBU_STUDIO_PATH to its Linux Bambu Studio.
@@ -105,5 +108,48 @@ void test(
     await printer.resume();
     const done = await until(printer.progress, (p) => p.state === 'finished');
     assert.equal(done.job?.progress, 100);
+  },
+);
+
+// What the web app's "Send to printer" does: the daemon's route slices the STL for the chosen AMS tray and starts it.
+void test(
+  'send an STL to a simulated X2D through the printers api',
+  {skip: !process.env.BAMBU_STUDIO_PATH && !existsSync(studio) && 'needs Bambu Studio'},
+  async (t) => {
+    const dir = mkdtempSync(join(tmpdir(), 'brim-x2d-'));
+    const sim = await start({...defaults, dir, jobSeconds: 4, ssdp: false});
+    t.after(() => sim.stop());
+    // The route only connects to private LAN addresses; the simulator is on loopback.
+    const api = printersApi({
+      open: (_env, confirm) => connect({...mcpEnv(sim.config), BAMBU_STUDIO_PATH: studio}, confirm),
+    });
+    const server = createServer(api.middleware).listen(0);
+    t.after(() => (server.close(), api.close()));
+    const base = `http://127.0.0.1:${(server.address() as AddressInfo).port}/${sim.config.serial}`;
+    const connected = await fetch(base, {
+      method: 'POST',
+      headers: {'content-type': 'application/json'},
+      body: JSON.stringify({host: '192.168.1.5', model: 'x2d', token: sim.config.token}),
+    });
+    assert.equal(connected.status, 200, await connected.clone().text());
+
+    const stl = join(dir, 'cube.stl');
+    cube(stl);
+    // Tray 3 is PLA Matte, not the tray the MCP would pick by itself.
+    const sent = await fetch(`${base}/print?name=cube&layer=0.2&infill=15&slot=3`, {
+      method: 'POST',
+      headers: {'content-type': 'model/stl'},
+      body: readFileSync(stl),
+    });
+    const {dispatch, error} = await sent.json();
+    assert.equal(sent.status, 200, error);
+    assert.match(dispatch.recordId, /^[a-f\d-]{36}$/);
+    assert.notEqual(dispatch.status, 'unconfirmed');
+
+    sim.printer.nozzle = 220;
+    sim.printer.bed = 55;
+    const read = async () => (await (await fetch(base)).json()).progress as Progress;
+    await until(read, (p) => p.state === 'printing');
+    await until(read, (p) => p.state === 'finished');
   },
 );

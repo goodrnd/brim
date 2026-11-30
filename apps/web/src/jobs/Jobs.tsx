@@ -14,6 +14,7 @@ import {
   Text,
   TextArea,
 } from '@earendil-works/elanor-react';
+import type {Dispatch} from '@brim/printer/bambu.ts';
 import {ArrowBackIcon, DeleteIcon, OpenInNewIcon, ScheduleIcon} from '../ui/icons.ts';
 import {hms} from '../lib/time.ts';
 import {go} from '../lib/route.ts';
@@ -29,6 +30,8 @@ export interface Job {
   seconds: number;
   grams: number;
   at: number;
+  /** How the send to the printer went; unset while only queued. A Job is sent once (docs/domain.md). */
+  dispatch?: Dispatch;
   /** Unset while queued. Firmware "finished" is not `ok`; a person decides. */
   outcome?: Outcome;
   note?: string;
@@ -36,6 +39,9 @@ export interface Job {
 
 export type Outcome = 'ok' | 'failed';
 const outcomes = {queued: 'Queued', ok: 'Printed', failed: 'Failed'};
+/** "Sent 12:03", with a warning when the printer never confirmed it. */
+const sentText = (d: Dispatch) =>
+  `Sent ${new Date(d.at).toLocaleString()}${d.status === 'unconfirmed' ? ', not confirmed: check the printer before printing again' : ''}`;
 
 export function Jobs({
   jobs,
@@ -121,6 +127,7 @@ export function Jobs({
 type Update = (id: string, patch: Partial<Job> | null) => void;
 
 function OutcomeDropdown({job: j, update}: {job: Job; update: Update}) {
+  const names = j.dispatch ? {...outcomes, queued: 'Sent'} : outcomes;
   return (
     <Dropdown.Root
       value={j.outcome ?? 'queued'}
@@ -137,14 +144,14 @@ function OutcomeDropdown({job: j, update}: {job: Job; update: Update}) {
       }
     >
       <Dropdown.Trigger aria-label={`Outcome of ${j.part}`} density="compact">
-        <Dropdown.Value>{(v: keyof typeof outcomes) => outcomes[v]}</Dropdown.Value>
+        <Dropdown.Value>{(v: keyof typeof outcomes) => names[v]}</Dropdown.Value>
         <Dropdown.Icon />
       </Dropdown.Trigger>
       <Dropdown.Portal>
         <Dropdown.Positioner>
           <Dropdown.Popup>
             <Dropdown.List>
-              {Object.entries(outcomes).map(([k, n]) => (
+              {Object.entries(names).map(([k, n]) => (
                 <Dropdown.Item key={k} value={k}>
                   {n}
                 </Dropdown.Item>
@@ -204,7 +211,7 @@ function JobTable({
                       <a href={`#/job/${j.id}`}>{j.part}</a>
                     </Table.CellPrimary>
                     <Table.CellSecondary>
-                      {new Date(j.at).toLocaleString()}
+                      {j.dispatch ? sentText(j.dispatch) : new Date(j.at).toLocaleString()}
                       {j.note && ` · ${j.note}`}
                     </Table.CellSecondary>
                   </Table.Cell>
@@ -260,7 +267,9 @@ function JobDetail({job: j, update, onOpen}: {job: Job; update: Update; onOpen?:
             </Button>
           </PageHeader.Actions>
         </PageHeader.Row>
-        <PageHeader.Description>Queued {new Date(j.at).toLocaleString()}</PageHeader.Description>
+        <PageHeader.Description>
+          {j.dispatch ? sentText(j.dispatch) : `Queued ${new Date(j.at).toLocaleString()}`}
+        </PageHeader.Description>
       </PageHeader.Root>
       <KeyValue.Grid>
         <KeyValue.Key>Outcome</KeyValue.Key>

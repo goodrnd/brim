@@ -20,7 +20,9 @@ import {
 import {useState} from 'react';
 import {bounds, fits, toStl} from '@brim/core/model.ts';
 import type {Material, Printer, slice, SliceResult, SliceSettings} from '@brim/core/slicer.ts';
-import {CloseIcon, DownloadIcon, HelpIcon, LayersIcon, ScheduleIcon} from '../ui/icons.ts';
+import type {Dispatch} from '@brim/printer/bambu.ts';
+import {CloseIcon, DownloadIcon, HelpIcon, LayersIcon, PrintIcon, ScheduleIcon} from '../ui/icons.ts';
+import {useLive} from '../settings/Connect.tsx';
 import {hms} from '../lib/time.ts';
 import {LayerPreview} from './LayerPreview.tsx';
 import {download} from '../lib/download.ts';
@@ -50,7 +52,8 @@ export function PrintPanel({
   printers: Record<string, Printer>;
   materials: Record<string, Material>;
   name: string;
-  onQueue: (r: SliceResult) => void;
+  /** `sent` when the print went to the printer: its dispatch and the spool's material. */
+  onQueue: (r: SliceResult, sent?: {dispatch: Dispatch; material: string}) => void;
 }) {
   // A result is only valid for the inputs it was sliced from; anything else reads as null.
   const [sliced, setSliced] = useState<{result: SliceResult; inputs: Array<unknown>} | null>(null);
@@ -63,6 +66,47 @@ export function PrintPanel({
   const [min, max] = bounds(positions);
   const extent = Math.max(max[0] - min[0], max[1] - min[1]);
   const tooBig = !fits(positions, printers[settings.printer].bed);
+  const target = printers[printer];
+  const sendable = !!(target.serial && target.bambuModel);
+  const live = useLive(sendable ? target.serial : undefined, 0);
+  const trays = (sendable && live?.filaments?.trays?.filter((t) => t.loaded !== false && t.tray_type)) || [];
+  const [slot, setSlot] = useState<number>();
+  const tray = trays.find((t) => t.slot === slot) ?? trays[0];
+  const [sending, setSending] = useState(false);
+  /** Slices on the daemon with the printer's own slicer and starts the print; the Job records how the send went. */
+  const send = async (r: SliceResult) => {
+    const from = `AMS tray ${tray.slot} (${tray.tray_type})`;
+    if (!confirm(`Start printing ${name} on ${target.name} from ${from}? Check that the bed is clear.`)) {
+      return;
+    }
+    setSending(true);
+    try {
+      const query = new URLSearchParams({
+        name,
+        layer: String(layerHeight),
+        infill: String(infill),
+        slot: String(tray.slot),
+      });
+      const res = await fetch(`/api/printers/${target.serial}/print?${query}`, {
+        method: 'POST',
+        headers: {'content-type': 'model/stl'},
+        body: toStl(positions),
+      });
+      const body = (await res.json().catch(() => null)) as {dispatch?: Dispatch; error?: string} | null;
+      if (!res.ok) {
+        alert(
+          `${body?.error ?? `The Brim server answered ${res.status}.`}${body?.dispatch ? '\n\nThe print may have started. Check the printer before sending again.' : ''}`,
+        );
+      }
+      if (body?.dispatch) {
+        onQueue(r, {dispatch: body.dispatch, material: tray.tray_type!});
+      }
+    } catch {
+      alert('The Brim server did not answer. Check the printer before sending again.');
+    } finally {
+      setSending(false);
+    }
+  };
   const run = async () => {
     setBusy(true);
     try {
@@ -210,6 +254,15 @@ export function PrintPanel({
             <Button iconStart={<ScheduleIcon />} onClick={() => onQueue(result)}>
               Add to queue
             </Button>
+            {sendable && (
+              <Button
+                iconStart={<PrintIcon />}
+                disabled={!tray || sending || settings.vase}
+                onClick={() => void send(result)}
+              >
+                {sending ? 'Sending…' : 'Send to printer'}
+              </Button>
+            )}
             <Button
               hierarchy="secondary"
               iconStart={<DownloadIcon />}
@@ -228,6 +281,33 @@ export function PrintPanel({
             </Button>
             <GcodeModal gcode={result.gcode} />
           </Stack>
+          {sendable && (
+            <Stack direction="row" gap="small" align="center" wrap="wrap">
+              {trays.length > 1 && (
+                <SegmentedControl.Root
+                  aria-label="AMS tray"
+                  value={[String(tray.slot)]}
+                  onValueChange={(v) => v[0] && setSlot(Number(v[0]))}
+                >
+                  {trays.map((t) => (
+                    <SegmentedControl.Item key={t.slot} value={String(t.slot)}>
+                      <span className="spool">
+                        <span className="swatch" style={{background: `#${(t.tray_color ?? '888888').slice(0, 6)}`}} />
+                        {t.slot}: {t.tray_type}
+                      </span>
+                    </SegmentedControl.Item>
+                  ))}
+                </SegmentedControl.Root>
+              )}
+              <Text className="muted">
+                {!tray
+                  ? `${target.name} is not connected, or its AMS is empty. Connect it under Settings.`
+                  : settings.vase
+                    ? 'Vase mode cannot be sent yet. Download the G-code instead.'
+                    : `Sending slices again with ${target.name}'s own slicer for the spool in the tray, so its time and filament can differ from the preview.`}
+              </Text>
+            </Stack>
+          )}
         </Stack>
       ) : (
         <EmptyState.Root>

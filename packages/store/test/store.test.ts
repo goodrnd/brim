@@ -95,6 +95,7 @@ void test('state: collections round-trip, mesh entries by hash, bad input keeps 
           seconds: 60,
           grams: 1.5,
           at: 1,
+          dispatch: {at: 2, recordId: 'r', status: 'accepted'},
         },
       ])
     ).status,
@@ -110,6 +111,7 @@ void test('state: collections round-trip, mesh entries by hash, bad input keeps 
   assert.deepEqual(state.parts, parts, 'newest first, same shape; unset fields stay unset');
   assert.equal(state.jobs[0].grams, 1.5);
   assert.equal('outcome' in state.jobs[0], false);
+  assert.deepEqual(state.jobs[0].dispatch, {at: 2, recordId: 'r', status: 'accepted'});
   assert.deepEqual(state.printers, {mk4: {name: 'MK4', bed: [250, 210, 220]}});
   assert.equal(state.materials, undefined, 'never saved: the client uses its presets');
   assert.deepEqual(state.slice, {printer: 'mk4', layer: 0.2});
