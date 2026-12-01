@@ -93,7 +93,9 @@ export function PrintPanel({
         body: toStl(positions),
       });
       const body = (await res.json().catch(() => null)) as {dispatch?: Dispatch; error?: string} | null;
-      if (!res.ok) {
+      if (res.ok && !body?.dispatch) {
+        alert('The send could not be confirmed. Check the printer before sending again.');
+      } else if (!res.ok) {
         alert(
           `${body?.error ?? `The Brim server answered ${res.status}.`}${body?.dispatch ? '\n\nThe print may have started. Check the printer before sending again.' : ''}`,
         );
