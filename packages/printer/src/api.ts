@@ -76,8 +76,9 @@ export function printersApi({find = discover, open = connect}: {find?: Discover;
       return [409, {error: 'A print is already being sent to this printer.'}] as const;
     }
     sending.add(serial);
-    const dir = await mkdtemp(join(tmpdir(), 'brim-print-'));
+    let dir: string | undefined;
     try {
+      dir = await mkdtemp(join(tmpdir(), 'brim-print-'));
       const tray = (await printer.filaments()).trays?.find((t) => t.slot === slot && t.loaded !== false && t.tray_type);
       if (!tray) {
         return [400, {error: `No spool is loaded in AMS tray ${slot}.`}] as const;
@@ -103,7 +104,11 @@ export function printersApi({find = discover, open = connect}: {find?: Discover;
         }
       }
       // The MCP writes its record before the command goes out, so an unconfirmed send has one too.
-      const {record} = await printer.record().catch(() => ({record: undefined}));
+      const {record} = await printer.record().catch((error: unknown) => {
+        // oxlint-disable-next-line no-console
+        console.error(`Could not read the print record for ${serial}:`, (error as Error).message);
+        return {record: undefined};
+      });
       const ours = record && Date.parse(record.dispatchedAt) >= started ? record : undefined;
       const dispatch: Dispatch = {
         at: ours ? Date.parse(ours.dispatchedAt) : started,
@@ -113,7 +118,9 @@ export function printersApi({find = discover, open = connect}: {find?: Discover;
       return failed ? ([502, {error: failed.message, dispatch}] as const) : ([200, {dispatch}] as const);
     } finally {
       sending.delete(serial);
-      await rm(dir, {recursive: true, force: true});
+      if (dir) {
+        await rm(dir, {recursive: true, force: true});
+      }
     }
   }
 
