@@ -95,7 +95,7 @@ dagger lock update                      # Refresh dagger.lock's pinned images (c
 
 ### PR review
 
-GitHub Actions runs `dagger call review` for a new, reopened or ready-for-review non-draft PR from this repo. An owner, member or collaborator can comment `/review` to refresh the same comment, including on a fork PR. The reviewer reads the base branch's [rubric](.github/pi-review/RUBRIC.md), the diff since the merge base, and the committed files at the PR head. It is opt-in locally, not part of `dagger check`.
+GitHub Actions runs `dagger call review` for a new, reopened or ready-for-review non-draft PR from this repo. An owner, member or collaborator can comment `/review` to run it again, including on a fork PR. Each run posts its own comment, so the reviews of earlier commits stay on the PR. The reviewer reads the base branch's [rubric](.github/pi-review/RUBRIC.md), the diff since the merge base, and the committed files at the PR head. It is opt-in locally, not part of `dagger check`.
 
 With write access, choose **Actions → pi review → Run workflow**, leave the default branch selected, and enter the PR number. From the CLI: `gh workflow run pi-review.yml -f pr_number=123`.
 
@@ -110,7 +110,35 @@ Use `--model` locally or the `PI_REVIEW_MODEL` repository variable in Actions to
 
 **Optional Jev triage:** Set the Actions secret `TYPESAFE_API_KEY` (locally, add `--typesafe-key env://TYPESAFE_API_KEY` to the Dagger call). Pi drafts short alternatives for each numbered finding. A separate container sends the review, alternatives, diff and cited source excerpts to TypeSafe's `jev-latest` for a second opinion. Enable it only for code you can share with TypeSafe.
 
-The same PR comment has a **Recommended actions** section above a separate **Review** section. It holds a table with one row per finding: **Fix now**, **Human call**, **Defer** or **Dismiss**, Jev's probability and the reason. Below the table, collapsed blocks show every drafted option per finding and the decision rules. No majority for a choice means a human call. No findings means no Jev request. If the key is missing, evidence is too large, or triage fails, the original review is posted as **Untriaged**. Triage never edits code or gates a merge.
+The review comment has a **Recommended actions** section above a separate **Review** section. It holds a table with one row per finding: **Fix now**, **Human call**, **Defer** or **Dismiss**, Jev's probability and the reason. Below the table, collapsed blocks show every drafted option per finding and the decision rules. No majority for a choice means a human call. No findings means no Jev request. If the key is missing, evidence is too large, or triage fails, the original review is posted as **Untriaged**. Triage never edits code or gates a merge.
+
+### PR merge check
+
+An owner, member or collaborator comments `/mergeable` on a PR and gets a comment recommending **merge**, **merge with comment** or **needs improvement**. It is advice: it sets no status and blocks nothing. `/mergeable strict` makes the minor items block too.
+
+Code decides the verdict (`.dagger/modules/brim-dev/verdict.mjs`); the model only judges each earlier finding and each claim:
+
+- **Needs improvement:** checks are not green, the head commit has no pi review, the `## Evidence` section of the PR body has no screenshot or video, a P0 or P1 finding is still open, or a claim in the Evidence section is not shown in the frames.
+- **Merge with comment:** only P2 or P3 findings, questions, or a P0 or P1 that a person waived in a comment remain. They are listed in the comment.
+- **Merge:** nothing is open and every claim is shown.
+
+Evidence is the GitHub uploads and links to this repo's files under `## Evidence`, at most six. A video is read as six frames spread over its length.
+
+To run it without posting, save the PR and call the same function. The refs can be a local clone or a URL:
+
+```sh
+bash .dagger/modules/brim-dev/collect.sh 123 /tmp/pr-123   # needs gh, jq and curl
+dagger call merge-check --base '.#origin/main' --head '.#refs/pull/123/head' --dossier /tmp/pr-123 \
+  --api-key env://OPENCODE_API_KEY export --path /tmp/pr-123-verdict
+```
+
+**Evals:** `.dagger/modules/brim-dev/merge-cases` holds saved PRs, each with the verdict we would give in `expected.json`. After changing `merge-prompt.md`, `verdict.mjs` or the model, run them and compare:
+
+```sh
+dagger call merge-evals --api-key env://OPENCODE_API_KEY --runs 3
+```
+
+To add a case, run `collect.sh <pr> .dagger/modules/brim-dev/merge-cases/pr-<pr>` write its `expected.json` and run `npm run fmt`. The saved PR keeps its commits by SHA, so its repository must stay reachable.
 
 ### Printer simulator
 

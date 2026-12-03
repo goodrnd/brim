@@ -81,4 +81,5 @@ jobs:
             echo
             printf '<sub>Reviewed %s with `%s`. Comment `/review` to re-run.</sub>\n' "$(git rev-parse --short refs/review/head)" "$PI_REVIEW_MODEL"
           } > "$RUNNER_TEMP/comment.md"
-          gh pr comment "$PR_NUMBER" --body-file "$RUNNER_TEMP/comment.md" --edit-last --create-if-none
+          # A new comment per run: the merge check compares the reviews of earlier commits with this one.
+          gh pr comment "$PR_NUMBER" --body-file "$RUNNER_TEMP/comment.md"

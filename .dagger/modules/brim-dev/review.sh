@@ -1,10 +1,11 @@
 #!/usr/bin/env bash
+# Usage: review.sh <model> <prompt> [@file...]. Prints pi's reply, or fails without printing it.
 set -euo pipefail
 
 (( ${#OPENCODE_API_KEY} >= 12 )) || { echo 'invalid review API key' >&2; exit 1; }
 review=$(pi --print --no-session --no-approve --no-extensions \
   --model "$1" --tools read,grep,find,ls @rubric.md "${@:3}" \
-  "Review $2. Read /review/pr.diff and the touched files in /src. Provide prioritized, actionable findings.")
+  "$2")
 [[ -n "$review" ]] || { echo 'pi returned an empty review' >&2; exit 1; }
 
 # The read tool can see /proc/self/environ. Never export a review containing part of the key.
