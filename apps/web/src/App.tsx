@@ -501,11 +501,12 @@ export function App() {
               settings={sliceSettings}
               setSettings={setSettings}
               theme={applied}
-              onQueue={(r) => {
+              onQueue={(r, sent) => {
                 const s = sliceSettings;
+                const id = crypto.randomUUID();
                 setJobs((js) => [
                   {
-                    id: crypto.randomUUID(),
+                    id,
                     partId: part.id,
                     part: title(part),
                     printer: printers[s.printer].name,
@@ -515,10 +516,11 @@ export function App() {
                     seconds: r.seconds,
                     grams: r.grams,
                     at: Date.now(),
+                    ...sent,
                   },
                   ...js,
                 ]);
-                go('jobs');
+                go(sent ? `job/${id}` : 'jobs');
               }}
             />
           )}

@@ -74,9 +74,9 @@ One print of a Part, at `#/jobs` and `#/job/<id>`. A Job is the history of what 
 - **Outcome**: unset while queued, then `ok` or `failed` with an optional `note`. Only a person sets it.
 - Live progress (percent, layer, temperatures) is read from the printer and never stored.
 
-Built: slice in the browser and preview layers, queue a Job, watch a connected printer live, set the outcome with a note. Planned: send to a Bambu printer, the shape below, cost, photos and timelapse.
+Built: slice in the browser and preview layers, queue a Job, send a Part to a connected Bambu printer from one AMS tray (the Job keeps its `dispatch`), watch a connected printer live, set the outcome with a note. Planned: the rest of the shape below (`run`, `filaments`, `artifact`, the estimate from the sent file), sending a queued Job, cost, photos and timelapse.
 
-Sending goes through bambu-printer-mcp: `print_3mf` with a slicer-made `.gcode.3mf`, status and spools from `counterpart_print_progress` and `get_printer_filaments`, and `counterpart_print_record` copied into the Job's `run` when the print ends. The MCP keeps only its last ten records, so Brim keeps the long-term history.
+Sending goes through bambu-printer-mcp: the daemon slices the Part's STL with the MCP's slicer (`slice_stl`, Bambu Studio) for the spool in the chosen tray, then `print_3mf` with that `.gcode.3mf`, status and spools from `counterpart_print_progress` and `get_printer_filaments`, and `counterpart_print_record` copied into the Job's `run` when the print ends. The MCP keeps only its last ten records, so Brim keeps the long-term history.
 
 ```ts
 Job {

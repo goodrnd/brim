@@ -29,7 +29,10 @@ export type Env = {
  */
 export type Confirm = (message: string) => Promise<boolean>;
 
-export class ToolError extends Error {}
+export class ToolError extends Error {
+  /** print_3mf only: whether the print command went out. `unknown` means it may have, so do not resend. */
+  outcome?: 'not-sent' | 'rejected' | 'unknown';
+}
 
 /** Runs the MCP with only the env given here. */
 export async function connect(env: Env, confirm: Confirm) {
@@ -56,7 +59,9 @@ export async function connect(env: Env, confirm: Confirm) {
       .join('\n')
       .trim();
     if (result.isError) {
-      throw new ToolError(text.replace(/^Error:\s*/, ''));
+      const error = new ToolError(text.replace(/^Error:\s*/, ''));
+      error.outcome = (result.structuredContent as {printOutcome?: ToolError['outcome']} | undefined)?.printOutcome;
+      throw error;
     }
     return {text, structured: result.structuredContent};
   }
@@ -81,7 +86,9 @@ export async function connect(env: Env, confirm: Confirm) {
         ...args,
       }),
     progress: () => call<Progress>('counterpart_print_progress'),
-    filaments: () => call('get_printer_filaments'),
+    filaments: () => call<Filaments>('get_printer_filaments'),
+    /** The MCP's record of the latest print sent to this printer. */
+    record: () => call<PrintRecord>('counterpart_print_record'),
     /** A camera JPEG newer than `since`, waiting up to 5 s. Renews the shared stream, which closes once unwatched. */
     camera: async (since = 0) => {
       await call('camera_stream_start', {bambu_model: env.BAMBU_MODEL});
@@ -115,6 +122,17 @@ export async function discover(ms = 4000) {
     await mcp.close();
   }
 }
+
+/** A Job's `dispatch` (docs/domain.md): whether the send reached the printer. `recordId` names the MCP's record. */
+export type Dispatch = {at: number; recordId?: string; status: 'unconfirmed' | 'accepted' | 'observed-active'};
+
+/** counterpart_print_record, the fields Brim reads. */
+export type PrintRecord = {record?: {id: string; dispatchedAt: string; dispatch: {outcome: Dispatch['status']}}};
+
+/** get_printer_filaments, the fields Brim reads. `slot` is the absolute AMS tray. */
+export type Filaments = {
+  trays?: Array<{slot: number; loaded?: boolean; tray_type?: string | null; resolved_profile_path?: string | null}>;
+};
 
 /** camera_frame: `base64` JPEG only with status `frame`. */
 export type Frame = {

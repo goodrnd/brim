@@ -21,7 +21,7 @@ Without Node installed: `dagger call dev up --ports 5173:5173` serves the app wi
 
 1. **Design:** describe a part, pick a Gridfinity bin or baseplate by the unit, or import an existing STL, 3MF or OBJ file.
 2. **Refine:** ask for changes like “make it taller,” “thicker walls,” or “scale to 80%.” Preview the result in 3D and undo changes as needed.
-3. **Print files:** export an STL, or choose a printer and material, slice the model, inspect its layers, and download G-code.
+3. **Print files:** export an STL, or choose a printer and material, slice the model, inspect its layers, and download G-code. With a connected Bambu printer, **Send to printer** slices the part with Bambu Studio and starts the print.
 
 Try:
 
@@ -148,11 +148,11 @@ The X2D reports two nozzles, one external spool per nozzle, a four-slot AMS 2 Pr
 
 bambu-printer-mcp sends X2D prints and controls through Bambu's closed networking plug-in. For the simulator, `BAMBU_NATIVE_HELPER` points it at `apps/simulator/bin/native-helper`, a stand-in that hands the job to the simulator. On Linux the MCP also requires Bambu's plug-in and certificates to exist, so it is pointed at the empty files in `apps/simulator/bin/plugin`; they are deliberate stand-ins, not truncated downloads, and a real plug-in does not belong there. That tests Brim and the MCP's own checks, not Bambu's transport.
 
-The simulator also announces itself on the LAN the way a real printer does (SSDP on UDP 2021, from this machine's LAN address; `SIM_SSDP=0` turns that off). So in `npm run dev`, Settings → **Find printers** lists it; connect with access code `12345678` to see its live status and AMS spools. Real Bambu printers show up the same way; their access code is on the printer's screen. Brim keeps the code in the daemon's memory only, so after a restart you connect again. Bambu Studio holds UDP 2021 while it runs, so close it to discover.
+The simulator also announces itself on the LAN the way a real printer does (SSDP on UDP 2021, from this machine's LAN address; `SIM_SSDP=0` turns that off). So in `npm run dev`, Settings → **Find printers** lists it; connect with access code `12345678` to see its live status and AMS spools. To send a print to it from the app, start the dev server with the `BAMBU_NATIVE_HELPER` and `BAMBU_SIM_*` values the simulator prints in its environment, and `BAMBU_STUDIO_PATH` when Bambu Studio is not in its usual place; the daemon passes those to the MCP. Real Bambu printers show up the same way; their access code is on the printer's screen. Brim keeps the code in the daemon's memory only, so after a restart you connect again. Bambu Studio holds UDP 2021 while it runs, so close it to discover.
 
 `npm run test:e2e` runs that path end to end without a browser: it starts the simulator and the dev server, discovers the printer, connects (a wrong code is refused) and reads its status. It needs the ports above plus UDP 2021 free and a private LAN address; `npm test` leaves it out. The same command also runs the storage tests, which drive the web app in Chromium against a dev server with a temporary `BRIM_DATA`: parts (imported meshes too), projects, notes and files survive a reload, a Gridfinity bin becomes a part, and the filament catalog loads from saved shop pages and keeps the spools on hand. Install the browser once with `npx playwright install chromium-headless-shell`.
 
-`npm run test:sim` slices a cube with Bambu Studio and prints it on the simulated X2D through bambu-printer-mcp. It needs Bambu Studio and the ports above free, so stop `npm run simulator` first; `npm test` leaves it out.
+`npm run test:sim` slices a cube with Bambu Studio and prints it on the simulated X2D through bambu-printer-mcp, directly and through the daemon's `POST /api/printers/<serial>/print`. It needs Bambu Studio and the ports above free, so stop `npm run simulator` first; `npm test` leaves it out.
 
 `dagger check` runs all of it in containers with every dependency: lint, format, `npm test`, the build, `test:e2e` with Chromium, and `test:sim` (the `sim` check) with Bambu Studio's Linux CLI on linux/amd64, emulated on Apple silicon. `dagger check --check sim` runs one.
 

@@ -66,6 +66,7 @@ export interface JobTable {
   at: number;
   outcome: string | null;
   note: string | null;
+  dispatch: string | null; // JSON Dispatch, see @brim/printer/bambu.ts
 }
 
 /** Printer and Material profiles, kept whole as JSON so the profile types can grow without a migration. */
@@ -208,6 +209,9 @@ const migrations = {
         .addColumn('seen', 'integer', (c) => c.notNull())
         .addColumn('onHand', 'integer', (c) => c.notNull().defaultTo(0))
         .execute(),
+  },
+  '0004_job_dispatch': {
+    up: (db) => db.schema.alterTable('jobs').addColumn('dispatch', 'text').execute(),
   },
 } satisfies Record<string, Migration>;
 
