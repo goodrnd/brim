@@ -3,9 +3,14 @@
 set -euo pipefail
 
 (( ${#OPENCODE_API_KEY} >= 12 )) || { echo 'invalid review API key' >&2; exit 1; }
-review=$(pi --print --no-session --no-approve --no-extensions \
-  --model "$1" --tools read,grep,find,ls @rubric.md "${@:3}" \
-  "$2")
+# pi-review is durable: an attempt a crash, timeout or failed request cut off resumes from its saved state.
+review='' attempt=1
+until review=$(pi-review "$1" "$2" "${@:3}"); do
+  (( attempt++ < 3 )) || { echo 'pi did not finish the review' >&2; exit 1; }
+  echo "pi stopped; resuming (attempt $attempt)" >&2
+  # A saved run that keeps failing may be what fails, so the last attempt starts over.
+  if (( attempt == 3 )); then export REVIEW_FRESH=1; fi
+done
 [[ -n "$review" ]] || { echo 'pi returned an empty review' >&2; exit 1; }
 
 # The read tool can see /proc/self/environ. Never export a review containing part of the key.
