@@ -1,3 +1,17 @@
+type CaseRepo {
+  nameWithOwner: String!
+}
+
+type CasePr {
+  baseRefOid: String!
+  headRefOid: String!
+  baseRepository: CaseRepo!
+}
+
+type CaseVerdict {
+  verdict: String!
+}
+
 """
 Brim's checks: the same npm scripts you run locally, in a pinned Node container.
 """
@@ -43,6 +57,13 @@ type BrimDev {
       .withEnvVariable("BAMBU_STUDIO_PATH", "/opt/bambu-studio/AppRun"))
   }
 
+  pi: Container! {
+    container.from(nodeImage)
+      .withExec(["npm", "install", "-g", "@earendil-works/pi-coding-agent@1.6.0"])
+      .withWorkdir("/review")
+      .withFile("review.sh", currentModule.source.file("review.sh"))
+  }
+
   """
   Review a head commit against its merge base, using the rubric from the base branch.
   Returns Markdown without posting it or needing a GitHub token.
@@ -57,19 +78,16 @@ type BrimDev {
   ): File! @cache(policy: FunctionCachePolicy.PER_SESSION) {
     let source = head.tree(discardGitDir: true)
     let ancestor = head.commonAncestor(base).tree(discardGitDir: true)
-    let node = container.from("node:25.8.1-bookworm-slim")
+    let node = container.from(nodeImage)
     let changes = source.changes(from: ancestor)
-    let raw = node
-      .withExec(["npm", "install", "-g", "@earendil-works/pi-coding-agent@1.6.0"])
-      .withWorkdir("/review")
-      .withFile("review.sh", currentModule.source.file("review.sh"))
+    let raw = pi
       .withMountedDirectory("/src", source)
       .withMountedFile("pr.diff", changes.asPatch)
       .withFile("triage-prompt.md", currentModule.source.file("triage-prompt.md"))
       .withMountedFile("rubric.md", base.tree(discardGitDir: true).file(".github/pi-review/RUBRIC.md"))
       .withSecretVariable("OPENCODE_API_KEY", apiKey)
       .withEnvVariable("REVIEW_RUN", currentTimestamp)
-      .withExec(["bash", "review.sh", model, subject] + (if (typesafeKey == null) { [] } else { ["@triage-prompt.md"] }), redirectStdout: "/review/pi.md")
+      .withExec(["bash", "review.sh", model, "Review ${subject}. Read /review/pr.diff and the touched files in /src. Provide prioritized, actionable findings."] + (if (typesafeKey == null) { [] } else { ["@triage-prompt.md"] }), redirectStdout: "/review/pi.md")
       .file("/review/pi.md")
 
     # Pi cannot read the TypeSafe credential; the checker never receives Pi's credential.
@@ -83,6 +101,81 @@ type BrimDev {
       checker.withSecretVariable("TYPESAFE_API_KEY", typesafeKey!)
     }
     configured.withExec(["node", "triage.mjs"], redirectStdout: "/review/review.md").file("/review/review.md")
+  }
+
+  """
+  Recommend merge, merge-with-comment or needs-improvement for a pull request saved by collect.sh.
+  Returns verdict.json and verdict.md without posting them or needing a GitHub token.
+  """
+  pub mergeCheck(
+    base: GitRef!,
+    head: GitRef!,
+    dossier: Directory!,
+    apiKey: Secret!,
+    strict: Boolean! = false,
+    model: String! = "opencode-go/deepseek-v4.1-flash",
+    run: String! = "",
+  ): Directory! @cache(policy: FunctionCachePolicy.PER_SESSION) {
+    let source = head.tree(discardGitDir: true)
+    let module = currentModule.source
+    # The evidence is untrusted media, so ffmpeg reads it in a container without the key.
+    let prep = container.from(nodeImage)
+      .withExec(["sh", "-c", "apt-get update && apt-get install -y --no-install-recommends ffmpeg && rm -rf /var/lib/apt/lists/*"])
+      .withWorkdir("/check")
+      .withFile("frames.sh", module.file("frames.sh"))
+      .withFile("verdict.mjs", module.file("verdict.mjs"))
+      .withMountedDirectory("dossier", dossier)
+      .withExec(["bash", "frames.sh", "dossier", "frames"])
+      .withExec(["node", "verdict.mjs", "brief", "dossier/pr.json", "frames"], redirectStdout: "/check/brief.md")
+    let frames = prep.directory("frames")
+    let brief = prep.file("brief.md")
+    # An empty brief means a gate failed, so the model is not asked.
+    let judgments = if (brief.contents == "") { directory.withNewFile("judgments.json", "{}").file("judgments.json") } else {
+      pi
+        .withMountedDirectory("/src", source)
+        .withMountedFile("pr.diff", source.changes(from: head.commonAncestor(base).tree(discardGitDir: true)).asPatch)
+        .withMountedFile("rubric.md", module.file("merge-prompt.md"))
+        .withMountedFile("brief.md", brief)
+        .withMountedDirectory("frames", frames)
+        .withSecretVariable("OPENCODE_API_KEY", apiKey)
+        .withEnvVariable("REVIEW_RUN", currentTimestamp + run)
+        .withExec(["bash", "review.sh", model, "Judge the pull request in brief.md. Reply with the JSON object only.", "@brief.md"] + frames.entries.map { frame => "@frames/" + frame }, redirectStdout: "/review/judgments.json")
+        .file("/review/judgments.json")
+    }
+    prep
+      .withMountedFile("judgments.json", judgments)
+      .withExec(["node", "verdict.mjs", "dossier/pr.json", "frames", "judgments.json", "out"] + (if (strict) { ["--strict"] } else { [] }))
+      .directory("out")
+  }
+
+  attempts(done: [String!]!, left: Int!): [String!]! {
+    if (left <= 0) { done } else { attempts(done + [toString(left)], left - 1) }
+  }
+
+  """
+  Run the merge check on every saved case in merge-cases and compare with the verdict we expect.
+  Returns a Markdown table. Needs no GitHub token; the refs are fetched from the case's repository.
+  """
+  pub mergeEvals(
+    apiKey: Secret!,
+    runs: Int! = 1,
+    model: String! = "opencode-go/deepseek-v4.1-flash",
+  ): String! {
+    let cases = currentModule.source.directory("merge-cases")
+    let rows = cases.entries.map { entry =>
+      let name = entry.trimSuffix("/")
+      let dossier = cases.directory(name)
+      let pr: CasePr! = JSON.decode(dossier.file("pr.json").contents)
+      let expected: CaseVerdict! = JSON.decode(dossier.file("expected.json").contents)
+      let repo = git("https://github.com/" + pr.baseRepository.nameWithOwner)
+      let got = attempts([], runs).map { run =>
+        let result: CaseVerdict! = JSON.decode(mergeCheck(repo.ref(pr.baseRefOid), repo.ref(pr.headRefOid), dossier, apiKey, false, model, run).file("verdict.json").contents)
+        result.verdict
+      }
+      let agreed = got.filter { verdict => verdict == expected.verdict }.length
+      "| ${name} | ${expected.verdict} | ${got.join(", ")} | ${agreed}/${got.length} |"
+    }
+    (["| Case | Expected | Got | Agreed |", "| --- | --- | --- | --- |"] + rows).join("\n") + "\n"
   }
 
   """
@@ -108,7 +201,7 @@ type BrimDev {
     runtime.withExec(["npm", "test"])
       .withMountedDirectory("/review-tests", currentModule.source)
       .withExec(["bash", "/review-tests/review.test.sh"])
-      .withExec(["node", "--test", "/review-tests/triage.test.mjs"])
+      .withExec(["node", "--test", "/review-tests/triage.test.mjs", "/review-tests/verdict.test.mjs"])
       .sync
     null
   }
