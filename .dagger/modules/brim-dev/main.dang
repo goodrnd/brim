@@ -59,12 +59,16 @@ type BrimDev {
 
   # pi-review runs pi on pi-durable. Its state is in a cache volume, so a run cut off part way resumes, not restarts.
   pi: Container! {
+    # grep and find need rg and fd; without them pi downloads an unpinned build into the container that holds the key.
     container.from(nodeImage)
+      .withExec(["sh", "-c", "apt-get update && apt-get install -y --no-install-recommends ripgrep fd-find && rm -rf /var/lib/apt/lists/*"])
+      .withEnvVariable("PI_OFFLINE", "1")
       .withMountedCache("/root/.npm", cacheVolume("brim-npm"))
       .withDirectory("/opt/pi", currentModule.source.directory("pi"), include: ["package.json", "package-lock.json"])
       .withWorkdir("/opt/pi")
       .withExec(["npm", "ci", "--no-audit", "--no-fund"])
       .withFile("/opt/pi/review.mjs", currentModule.source.file("pi/review.mjs"))
+      .withFile("/opt/pi/confine.mjs", currentModule.source.file("pi/confine.mjs"))
       .withExec(["ln", "-s", "/opt/pi/review.mjs", "/usr/local/bin/pi-review"])
       .withMountedCache("/state", cacheVolume("brim-pi-review-state"))
       .withEnvVariable("REVIEW_STATE_DIR", "/state")
@@ -211,7 +215,7 @@ type BrimDev {
     runtime.withExec(["npm", "test"])
       .withMountedDirectory("/review-tests", currentModule.source)
       .withExec(["bash", "/review-tests/review.test.sh"])
-      .withExec(["node", "--test", "/review-tests/triage.test.mjs", "/review-tests/verdict.test.mjs"])
+      .withExec(["node", "--test", "/review-tests/triage.test.mjs", "/review-tests/verdict.test.mjs", "/review-tests/pi/confine.test.mjs"])
       .sync
     null
   }

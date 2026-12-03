@@ -3,10 +3,12 @@
 set -euo pipefail
 
 (( ${#OPENCODE_API_KEY} >= 12 )) || { echo 'invalid review API key' >&2; exit 1; }
-# pi-review is durable: an attempt a crash, timeout or failed request cut off resumes from its saved state.
+# pi-review is durable: an attempt a crash or failed request cut off resumes from its saved state.
 review='' attempt=1
 until review=$(pi-review "$1" "$2" "${@:3}"); do
-  (( attempt++ < 3 )) || { echo 'pi did not finish the review' >&2; exit 1; }
+  code=$?
+  # 2 (usage) and 3 (answered without text) would fail the same way again, and 3 would pay for a whole new review.
+  (( code != 2 && code != 3 && attempt++ < 3 )) || { echo 'pi did not finish the review' >&2; exit 1; }
   echo "pi stopped; resuming (attempt $attempt)" >&2
   # A saved run that keeps failing may be what fails, so the last attempt starts over.
   if (( attempt == 3 )); then export REVIEW_FRESH=1; fi

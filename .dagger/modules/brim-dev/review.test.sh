@@ -19,4 +19,10 @@ export calls; calls=$(mktemp)
 pi-review() { echo x >> "$calls"; (( $(wc -l < "$calls") >= 2 )) && printf 'resumed'; }
 export -f pi-review
 [[ $(bash review.sh model subject 2>/dev/null) == resumed ]]
+# An answer without text is not retried.
+: > "$calls"
+pi-review() { echo x >> "$calls"; return 3; }
+export -f pi-review
+if bash review.sh model subject 2>/dev/null; then exit 1; fi
+[[ $(wc -l < "$calls") -eq 1 ]]
 rm -f "$calls"
