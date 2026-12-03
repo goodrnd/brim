@@ -61,6 +61,7 @@ Makes and changes Parts.
 
 - **Entry**: `{prompt, changes, model}`, one version of a Part and a full snapshot. The last Entry is the current version; undo removes it, restore appends a copy of an earlier one.
 - **Model**: the geometry type in `@brim/core/model.ts`: `param` (a `Spec`, rebuilt on demand) or `mesh` (triangles; imports, Gridfinity parts and anything after a boolean op). Not a user-facing term; the UI says "part".
+- **Body**: one closed solid of a Part with its own filament slot, such as the logo inlaid in a lid (`@brim/core/threemf.ts`). Bambu Studio calls it a part; Brim does not, since a Part is the whole object.
 - A prompt goes to the LLM, which returns a typed `Spec` for a new Part or an `Op[]` for a change. Without a key, the rule-based parser does the same.
 
 Built: describe a Part, pick a Gridfinity bin or baseplate by the unit (`#/gridfinity`), import STL, 3MF or OBJ, refine in words with a 3D preview, every version kept. Planned: Entry gets `id`, `at` and `source` (`web` | `mcp`).
